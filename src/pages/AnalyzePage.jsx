@@ -26,23 +26,24 @@ function AnalyzePage() {
 
     setIsLoading(true)
     setResults(null)
-    
+
     try {
       // Run categorization (LLM call)
-      const { category, reasoning } = await categorizeMessage(message)
-      
+      const { category, reasoning, credibility } = await categorizeMessage(message)
+
       // Calculate urgency (rule-based)
       const urgency = calculateUrgency(message)
-      
+
       // Get recommended action (template-based)
       const recommendedAction = getRecommendedAction(category)
-      
+
       const analysisResult = {
         message,
         category,
         urgency,
         recommendedAction,
         reasoning,
+        credibility,
         timestamp: new Date().toISOString()
       }
 
@@ -96,11 +97,10 @@ function AnalyzePage() {
             <button
               onClick={handleAnalyze}
               disabled={isLoading}
-              className={`flex-1 py-3 rounded-lg font-semibold ${
-                isLoading
-                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
-              }`}
+              className={`flex-1 py-3 rounded-lg font-semibold ${isLoading
+                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
             >
               {isLoading ? (
                 <span className="flex items-center justify-center">
@@ -126,9 +126,18 @@ function AnalyzePage() {
 
         {/* Results Section */}
         {results && (
-          <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="bg-white rounded-lg shadow-md p-6 border-t-8 border-blue-500">
+            {results.category === 'System-Wide Outage' && (
+              <div className="bg-red-100 border-2 border-red-500 text-red-700 p-4 rounded-lg mb-6 flex items-center">
+                <span className="text-3xl mr-4">🚨</span>
+                <div>
+                  <h3 className="font-bold text-lg">CRITICAL SYSTEM OUTAGE DETECTED</h3>
+                  <p className="text-sm">Multiple users or business-critical functions appear to be down. Priority: P0</p>
+                </div>
+              </div>
+            )}
             <h2 className="text-xl font-bold text-gray-900 mb-4">Analysis Results</h2>
-            
+
             <div className="space-y-4">
               <div>
                 <div className="text-sm font-semibold text-gray-600 mb-1">Category</div>
@@ -139,13 +148,31 @@ function AnalyzePage() {
 
               <div>
                 <div className="text-sm font-semibold text-gray-600 mb-1">Urgency Level</div>
-                <div className={`inline-block px-4 py-2 rounded-lg font-semibold ${
+                <div className={`inline-block px-4 py-2 rounded-lg font-semibold ${results.category === 'System-Wide Outage' ? 'bg-red-600 text-white animate-pulse' :
                   results.urgency === 'High' ? 'bg-red-200 text-red-900' :
-                  results.urgency === 'Medium' ? 'bg-yellow-200 text-yellow-900' :
-                  'bg-green-200 text-green-900'
-                }`}>
-                  {results.urgency}
+                    results.urgency === 'Medium' ? 'bg-yellow-200 text-yellow-900' :
+                      'bg-green-200 text-green-900'
+                  }`}>
+                  {results.category === 'System-Wide Outage' ? 'CRITICAL - OUTAGE' : results.urgency}
                 </div>
+              </div>
+
+              {/* Credibility Assessment */}
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                <div className="text-sm font-semibold text-gray-600 mb-2">AI Credibility Assessment</div>
+                <div className="flex items-center mb-2">
+                  <div className="flex-1 h-3 bg-gray-200 rounded-full mr-4">
+                    <div
+                      className={`h-full rounded-full ${results.credibility.score >= 80 ? 'bg-green-500' :
+                        results.credibility.score >= 40 ? 'bg-yellow-500' :
+                          'bg-red-500'
+                        }`}
+                      style={{ width: `${results.credibility.score}%` }}
+                    ></div>
+                  </div>
+                  <span className="font-bold text-gray-700">{results.credibility?.score || 0}%</span>
+                </div>
+                <p className="text-sm text-gray-700 italic">"{results.credibility?.assessment || 'Assessment unavailable'}"</p>
               </div>
 
               <div>

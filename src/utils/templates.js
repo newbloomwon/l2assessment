@@ -7,6 +7,7 @@ const actionTemplates = {
   "Technical Problem": "Suggest user to restart their browser.",
   "General Inquiry": "Respond with FAQ link.",
   "Feature Request": "Ask user to check billing portal.",
+  "System-Wide Outage": "URGENT: Initiate Outage Protocol. Alert Engineering and Update Status Page.",
   "Unknown": "Review manually."
 }
 

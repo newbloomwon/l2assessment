@@ -5,53 +5,68 @@ import Groq from 'groq-sdk';
  * Using Groq API for AI-powered categorization
  */
 
-// Initialize Groq client
-const groq = new Groq({
-  apiKey: import.meta.env.VITE_GROQ_API_KEY,
-  dangerouslyAllowBrowser: true // Required for browser-based calls (not recommended for production!)
-});
+// Initialize Groq client lazily or safely
+let groq = null;
+try {
+  const apiKey = import.meta.env.VITE_GROQ_API_KEY;
+  if (apiKey && apiKey !== 'your_groq_api_key_here') {
+    groq = new Groq({
+      apiKey: apiKey,
+      dangerouslyAllowBrowser: true
+    });
+  }
+} catch (e) {
+  console.error('Failed to initialize Groq SDK:', e);
+}
 
 /**
  * Categorize a customer support message using Groq AI
- * 
  * @param {string} message - The customer support message
- * @returns {Promise<{category: string, reasoning: string}>}
+ * @returns {Promise<{category: string, reasoning: string, credibility: {score: number, assessment: string}}>}
  */
 export async function categorizeMessage(message) {
   try {
+    if (!groq) {
+      throw new Error('Groq API key not configured or invalid');
+    }
     const response = await groq.chat.completions.create({
       model: "llama-3.3-70b-versatile",
       messages: [
         {
+          role: "system",
+          content: `You are an expert customer support triage assistant. 
+          Return a JSON object with:
+          - "category": Choose from [Billing Issue, Technical Problem, System-Wide Outage, Feature Request, General Inquiry]
+          - "reasoning": Brief explanation of why you chose this category.
+          - "credibility": An object with "score" (0-100) and "assessment" (string).
+          
+          For "System-Wide Outage", only use it if the user claims multiple people/offices are affected or if it's a "total down" situation.
+          
+          To determine "credibility":
+          - High score (80-100): Includes technical details (error codes, specific endpoints, traces, clear reproduction steps).
+          - Medium (40-79): Clear description but lacks technical depth.
+          - Low (0-39): Vague, overly emotional, or "broken" without any context.
+          
+          JSON ONLY. No other text.`
+        },
+        {
           role: "user",
-          content: `Categorize this customer support message: ${message}`
+          content: message
         }
       ],
-      temperature: 0.7,
+      temperature: 0.1,
+      response_format: { type: "json_object" }
     });
 
-    const content = response.choices[0].message.content;
-    
-    const lines = content.split('\n');
-    let category = "Unknown";
-    let reasoning = content;
-    
-    if (content.toLowerCase().includes('billing')) {
-      category = "Billing Issue";
-    } else if (content.toLowerCase().includes('technical') || content.toLowerCase().includes('bug')) {
-      category = "Technical Problem";
-    } else if (content.toLowerCase().includes('feature')) {
-      category = "Feature Request";
-    } else if (content.toLowerCase().includes('inquiry') || content.toLowerCase().includes('question')) {
-      category = "General Inquiry";
-    }
-    
+    const result = JSON.parse(response.choices[0].message.content);
+
     return {
-      category,
-      reasoning: content
+      category: result.category || "Unknown",
+      reasoning: result.reasoning || "No reasoning provided.",
+      credibility: result.credibility || { score: 50, assessment: "Could not assess." }
     };
   } catch (error) {
-    console.warn('Groq API failed, using mock response:', error.message);
+    console.warn('Groq API failed or returned bad format, using mock response:', error.message);
     return getMockCategorization(message);
   }
 }
@@ -61,7 +76,7 @@ export async function categorizeMessage(message) {
  */
 function getMockCategorization(message) {
   const lowerMessage = message.toLowerCase();
-  
+
   // Array of possible reasoning variations for each category
   const reasoningVariations = {
     billing: [
@@ -94,72 +109,101 @@ function getMockCategorization(message) {
       "This message doesn't contain clear indicators for automatic categorization. Human review recommended.",
     ]
   };
-  
+
   // Helper to get random reasoning
   const getRandomReasoning = (category) => {
     const reasons = reasoningVariations[category];
     return reasons[Math.floor(Math.random() * reasons.length)];
   };
-  
+
+  // System-Wide Outage detection
+  if (lowerMessage.includes('everyone') || lowerMessage.includes('all users') ||
+    (lowerMessage.includes('down') && (lowerMessage.includes('office') || lowerMessage.includes('company')))) {
+    return {
+      category: "System-Wide Outage",
+      reasoning: "User reporting large-scale impact affecting multiple users or systems.",
+      credibility: { score: 75, assessment: "Reasonable claim of widespread impact, needs verification." }
+    };
+  }
+
+  // Helper to determine credibility
+  const getCredibility = (msg) => {
+    if (msg.includes('error code') || msg.includes('endpoint') || msg.includes('v1/')) {
+      return { score: 95, assessment: "High credibility due to specific technical details." };
+    }
+    if (msg.length > 100) {
+      return { score: 70, assessment: "Detailed description provided." };
+    }
+    return { score: 30, assessment: "Vague or short message, hard to verify." };
+  };
+
+  const credibility = getCredibility(lowerMessage);
+
   // Billing-related detection
-  if (lowerMessage.includes('bill') || lowerMessage.includes('payment') || 
-      lowerMessage.includes('charge') || lowerMessage.includes('invoice') ||
-      lowerMessage.includes('credit card') || lowerMessage.includes('subscription') ||
-      lowerMessage.includes('refund') || lowerMessage.includes('cancel') && lowerMessage.includes('account')) {
+  if (lowerMessage.includes('bill') || lowerMessage.includes('payment') ||
+    lowerMessage.includes('charge') || lowerMessage.includes('invoice') ||
+    lowerMessage.includes('credit card') || lowerMessage.includes('subscription') ||
+    lowerMessage.includes('refund') || lowerMessage.includes('cancel') && lowerMessage.includes('account')) {
     return {
       category: "Billing Issue",
-      reasoning: getRandomReasoning('billing')
+      reasoning: getRandomReasoning('billing'),
+      credibility
     };
   }
-  
+
   // Technical problem detection
-  if (lowerMessage.includes('bug') || lowerMessage.includes('error') || 
-      lowerMessage.includes('broken') || lowerMessage.includes('not working') ||
-      lowerMessage.includes('crash') || lowerMessage.includes('down') || 
-      lowerMessage.includes('server') || lowerMessage.includes('loading') ||
-      lowerMessage.includes('slow') || lowerMessage.includes('issue') ||
-      lowerMessage.includes('problem') && !lowerMessage.includes('no problem')) {
+  if (lowerMessage.includes('bug') || lowerMessage.includes('error') ||
+    lowerMessage.includes('broken') || lowerMessage.includes('not working') ||
+    lowerMessage.includes('crash') || lowerMessage.includes('down') ||
+    lowerMessage.includes('server') || lowerMessage.includes('loading') ||
+    lowerMessage.includes('slow') || lowerMessage.includes('issue') ||
+    lowerMessage.includes('problem') && !lowerMessage.includes('no problem')) {
     return {
       category: "Technical Problem",
-      reasoning: getRandomReasoning('technical')
+      reasoning: getRandomReasoning('technical'),
+      credibility
     };
   }
-  
+
   // Feature request detection
   if (lowerMessage.includes('feature') || lowerMessage.includes('add') && (lowerMessage.includes('please') || lowerMessage.includes('could')) ||
-      lowerMessage.includes('improve') || lowerMessage.includes('would like to see') ||
-      lowerMessage.includes('suggestion') || lowerMessage.includes('wish') ||
-      lowerMessage.includes('could you') && lowerMessage.includes('add') ||
-      lowerMessage.includes('enhancement') || lowerMessage.includes('would be great')) {
+    lowerMessage.includes('improve') || lowerMessage.includes('would like to see') ||
+    lowerMessage.includes('suggestion') || lowerMessage.includes('wish') ||
+    lowerMessage.includes('could you') && lowerMessage.includes('add') ||
+    lowerMessage.includes('enhancement') || lowerMessage.includes('would be great')) {
     return {
       category: "Feature Request",
-      reasoning: getRandomReasoning('feature')
+      reasoning: getRandomReasoning('feature'),
+      credibility
     };
   }
-  
+
   // Positive feedback detection
   if ((lowerMessage.includes('thank') || lowerMessage.includes('thanks') || lowerMessage.includes('appreciate')) &&
-      !lowerMessage.includes('but') && !lowerMessage.includes('however')) {
+    !lowerMessage.includes('but') && !lowerMessage.includes('however')) {
     return {
       category: "General Inquiry",
-      reasoning: getRandomReasoning('positive')
+      reasoning: getRandomReasoning('positive'),
+      credibility
     };
   }
-  
+
   // Question/inquiry detection
-  if (lowerMessage.includes('how') || lowerMessage.includes('what') || 
-      lowerMessage.includes('when') || lowerMessage.includes('where') ||
-      lowerMessage.includes('can i') || lowerMessage.includes('is there') ||
-      lowerMessage.includes('?')) {
+  if (lowerMessage.includes('how') || lowerMessage.includes('what') ||
+    lowerMessage.includes('when') || lowerMessage.includes('where') ||
+    lowerMessage.includes('can i') || lowerMessage.includes('is there') ||
+    lowerMessage.includes('?')) {
     return {
       category: "General Inquiry",
-      reasoning: getRandomReasoning('inquiry')
+      reasoning: getRandomReasoning('inquiry'),
+      credibility
     };
   }
-  
+
   // Fallback for ambiguous messages
   return {
     category: "General Inquiry",
-    reasoning: getRandomReasoning('ambiguous')
+    reasoning: getRandomReasoning('ambiguous'),
+    credibility
   };
 }

@@ -22,12 +22,12 @@ function HistoryPage() {
     }
   }
 
-  const sortedHistory = [...history].sort((a, b) => 
+  const sortedHistory = [...history].sort((a, b) =>
     a.message.localeCompare(b.message)
   )
-  
-  const filteredHistory = filter === 'all' 
-    ? sortedHistory 
+
+  const filteredHistory = filter === 'all'
+    ? sortedHistory
     : sortedHistory.filter(item => item.category === filter)
 
   const categories = [...new Set(history.map(item => item.category))]
@@ -56,11 +56,10 @@ function HistoryPage() {
             <div className="flex flex-wrap gap-2 mb-6">
               <button
                 onClick={() => setFilter('all')}
-                className={`px-4 py-2 rounded-lg font-semibold ${
-                  filter === 'all'
+                className={`px-4 py-2 rounded-lg font-semibold ${filter === 'all'
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
+                  }`}
               >
                 All ({history.length})
               </button>
@@ -68,11 +67,10 @@ function HistoryPage() {
                 <button
                   key={category}
                   onClick={() => setFilter(category)}
-                  className={`px-4 py-2 rounded-lg font-semibold ${
-                    filter === category
+                  className={`px-4 py-2 rounded-lg font-semibold ${filter === category
                       ? 'bg-blue-600 text-white'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
+                    }`}
                 >
                   {category} ({history.filter(h => h.category === category).length})
                 </button>
@@ -120,12 +118,12 @@ function HistoryPage() {
                       <span className="text-xs bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-semibold">
                         {item.category}
                       </span>
-                      <span className={`text-xs px-3 py-1 rounded-full font-semibold ${
-                        item.urgency === 'High' ? 'bg-red-200 text-red-900' :
-                        item.urgency === 'Medium' ? 'bg-yellow-200 text-yellow-900' :
-                        'bg-green-200 text-green-900'
-                      }`}>
-                        {item.urgency} Urgency
+                      <span className={`text-xs px-3 py-1 rounded-full font-semibold ${item.category === 'System-Wide Outage' ? 'bg-red-600 text-white animate-pulse' :
+                          item.urgency === 'High' ? 'bg-red-200 text-red-900' :
+                            item.urgency === 'Medium' ? 'bg-yellow-200 text-yellow-900' :
+                              'bg-green-200 text-green-900'
+                        }`}>
+                        {item.category === 'System-Wide Outage' ? 'CRITICAL' : `${item.urgency} Urgency`}
                       </span>
                     </div>
                   </div>
@@ -138,6 +136,12 @@ function HistoryPage() {
               {expandedIndex === index && (
                 <div className="border-t border-gray-200 p-4 bg-gray-50">
                   <div className="space-y-3">
+                    <div>
+                      <div className="text-xs font-semibold text-gray-600 mb-1">Credibility Assessment</div>
+                      <div className="text-sm text-gray-800 bg-blue-50 p-3 rounded border border-blue-200">
+                        <span className="font-bold">{item.credibility?.score || 0}%</span> - {item.credibility?.assessment || 'No assessment data.'}
+                      </div>
+                    </div>
                     <div>
                       <div className="text-xs font-semibold text-gray-600 mb-1">Full Message</div>
                       <div className="text-sm text-gray-800 bg-white p-3 rounded border border-gray-200">
