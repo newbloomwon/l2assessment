@@ -6,7 +6,15 @@ The Customer Inbox Triage app is a lightweight AI-powered tool that helps classi
 
 ## Problem Statement
 
-Support teams waste time manually reading and triaging customer messages. This tool provides an automated first pass at classification to help prioritize and route messages more efficiently.
+Small business support teams are often overwhelmed by a high volume of incoming messages, making it difficult to instantly identify business-critical events like system-wide outages. Without automated triage, teams waste valuable time manually sorting through vague or exaggerated "completely down" claims from individual users, leading to delayed response times for genuine widespread incidents and inefficient allocation of engineering resources.
+
+## The Solution: AI-Powered Triage & Validation
+
+This application provides an enhanced triage system that uses AI to automatically categorize and validate critical support events. By introducing a "System-Wide Outage" classification and a real-time "Credibility Assessment" score, the application allows staff to:
+
+*   **Quickly prioritize** the most crucial issues that require immediate attention.
+*   **Facilitate company-wide action** protocols instantly for verified outages.
+*   **Sort real high-priority problems** from non-credible or low-impact claims using AI-driven technical analysis.
 
 ## Tech Stack
 
