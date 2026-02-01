@@ -16,6 +16,13 @@ This application provides an enhanced triage system that uses AI to automaticall
 *   **Facilitate company-wide action** protocols instantly for verified outages.
 *   **Sort real high-priority problems** from non-credible or low-impact claims using AI-driven technical analysis.
 
+## Why These Enhancements Matter (Business Justification)
+
+*   **Reduced Mean Time to Resolution (MTTR):** By isolating "System-Wide Outages" from standard technical bugs instantly, the team can bypass the manual discovery phase and initiate emergency protocols (like alerting Engineering and updating status pages) in seconds rather than minutes or hours.
+*   **Operational Efficiency:** The **AI Credibility Score** acts as a noise filter. It prevents engineers from being diverted to vague or non-critical claims, ensuring that technical resources are only deployed when the evidence supports a genuine system failure.
+*   **Scalable Triage:** As customer volume grows, automated validation allows a small support team to act with the precision of a much larger operations center, identifying P0 incidents without needing to manually verify every "down" report.
+*   **Proactive Stakeholder Management:** Promptly identifying verified outages allows the business to push proactive communications to all customers, significantly reducing the volume of duplicate support tickets during an incident.
+
 ## Tech Stack
 
 - **Frontend**: React + Vite + Tailwind CSS
