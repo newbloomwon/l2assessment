@@ -19,36 +19,37 @@ const groq = new Groq({
  */
 export async function categorizeMessage(message) {
   try {
+    const triagePrompt = `\n  Analyze the customer support message below. \n  Return ONLY a valid JSON object with these keys:\n  "category", "severity", "sentiment", "priority_score" (1-10).\n  \n  Message: "${message}"\n`;
     const response = await groq.chat.completions.create({
       model: "llama-3.3-70b-versatile",
       messages: [
         {
           role: "user",
-          content: `Categorize this customer support message: ${message}`
+          content: triagePrompt
         }
       ],
       temperature: 0.7,
     });
 
     const content = response.choices[0].message.content;
-    
-    const lines = content.split('\n');
-    let category = "Unknown";
-    let reasoning = content;
-    
-    if (content.toLowerCase().includes('billing')) {
-      category = "Billing Issue";
-    } else if (content.toLowerCase().includes('technical') || content.toLowerCase().includes('bug')) {
-      category = "Technical Problem";
-    } else if (content.toLowerCase().includes('feature')) {
-      category = "Feature Request";
-    } else if (content.toLowerCase().includes('inquiry') || content.toLowerCase().includes('question')) {
-      category = "General Inquiry";
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch (e) {
+      // fallback: try to extract JSON from text
+      const match = content.match(/\{[\s\S]*\}/);
+      if (match) {
+        parsed = JSON.parse(match[0]);
+      } else {
+        throw new Error('Could not parse LLM response as JSON');
+      }
     }
-    
     return {
-      category,
-      reasoning: content
+      category: parsed.category || 'Unknown',
+      severity: parsed.severity || 'Low',
+      sentiment: parsed.sentiment || 'Neutral',
+      priority_score: parsed.priority_score || 1,
+      raw: content
     };
   } catch (error) {
     console.warn('Groq API failed, using mock response:', error.message);
@@ -101,15 +102,22 @@ function getMockCategorization(message) {
     return reasons[Math.floor(Math.random() * reasons.length)];
   };
   
+  // Helper to build a mock response with all fields
+  const buildMock = (category, reasoning) => ({
+    category,
+    severity: 'Low',
+    sentiment: 'Neutral',
+    priority_score: 1,
+    reasoning,
+    raw: JSON.stringify({ category, severity: 'Low', sentiment: 'Neutral', priority_score: 1, reasoning })
+  });
+
   // Billing-related detection
   if (lowerMessage.includes('bill') || lowerMessage.includes('payment') || 
       lowerMessage.includes('charge') || lowerMessage.includes('invoice') ||
       lowerMessage.includes('credit card') || lowerMessage.includes('subscription') ||
       lowerMessage.includes('refund') || lowerMessage.includes('cancel') && lowerMessage.includes('account')) {
-    return {
-      category: "Billing Issue",
-      reasoning: getRandomReasoning('billing')
-    };
+    return buildMock("Billing Issue", getRandomReasoning('billing'));
   }
   
   // Technical problem detection
@@ -119,10 +127,7 @@ function getMockCategorization(message) {
       lowerMessage.includes('server') || lowerMessage.includes('loading') ||
       lowerMessage.includes('slow') || lowerMessage.includes('issue') ||
       lowerMessage.includes('problem') && !lowerMessage.includes('no problem')) {
-    return {
-      category: "Technical Problem",
-      reasoning: getRandomReasoning('technical')
-    };
+    return buildMock("Technical Problem", getRandomReasoning('technical'));
   }
   
   // Feature request detection
@@ -131,19 +136,13 @@ function getMockCategorization(message) {
       lowerMessage.includes('suggestion') || lowerMessage.includes('wish') ||
       lowerMessage.includes('could you') && lowerMessage.includes('add') ||
       lowerMessage.includes('enhancement') || lowerMessage.includes('would be great')) {
-    return {
-      category: "Feature Request",
-      reasoning: getRandomReasoning('feature')
-    };
+    return buildMock("Feature Request", getRandomReasoning('feature'));
   }
   
   // Positive feedback detection
   if ((lowerMessage.includes('thank') || lowerMessage.includes('thanks') || lowerMessage.includes('appreciate')) &&
       !lowerMessage.includes('but') && !lowerMessage.includes('however')) {
-    return {
-      category: "General Inquiry",
-      reasoning: getRandomReasoning('positive')
-    };
+    return buildMock("General Inquiry", getRandomReasoning('positive'));
   }
   
   // Question/inquiry detection
@@ -151,15 +150,9 @@ function getMockCategorization(message) {
       lowerMessage.includes('when') || lowerMessage.includes('where') ||
       lowerMessage.includes('can i') || lowerMessage.includes('is there') ||
       lowerMessage.includes('?')) {
-    return {
-      category: "General Inquiry",
-      reasoning: getRandomReasoning('inquiry')
-    };
+    return buildMock("General Inquiry", getRandomReasoning('inquiry'));
   }
   
   // Fallback for ambiguous messages
-  return {
-    category: "General Inquiry",
-    reasoning: getRandomReasoning('ambiguous')
-  };
+  return buildMock("General Inquiry", getRandomReasoning('ambiguous'));
 }

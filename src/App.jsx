@@ -4,6 +4,9 @@ import HomePage from './pages/HomePage'
 import AnalyzePage from './pages/AnalyzePage'
 import HistoryPage from './pages/HistoryPage'
 import DashboardPage from './pages/DashboardPage'
+import FAQPage from './pages/FAQPage'
+import FeedbackReviewPage from './pages/FeedbackReviewPage'
+import AnalyticsPage from './pages/AnalyticsPage'
 
 function App() {
   return (
@@ -15,6 +18,9 @@ function App() {
           <Route path="/analyze" element={<AnalyzePage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/faq" element={<FAQPage />} />
+          <Route path="/feedback-review" element={<FeedbackReviewPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
         </Routes>
       </div>
     </Router>

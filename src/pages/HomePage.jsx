@@ -1,9 +1,54 @@
+// SeverityBadge component for HomePage
+const SeverityBadge = ({ level }) => {
+  const colors = {
+    Critical: "border-l-4 border-red-600 bg-red-50 text-red-700",
+    High: "border-l-4 border-orange-500 bg-orange-50 text-orange-700",
+    Medium: "border-l-4 border-blue-500 bg-blue-50 text-blue-700",
+    Low: "border-l-4 border-gray-300 bg-gray-50 text-gray-700"
+  };
+  return (
+    <div className={`p-1 rounded text-xs font-semibold ${colors[level] || colors.Low}`}>Severity: {level}</div>
+  );
+};
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
+import TrendDebug from '../components/TrendDebug'
 
 function HomePage() {
+  // Feedback count for display
+  const [feedbackCount, setFeedbackCount] = useState(0)
+  // Trend detection for Outlook issues in last 10 minutes
+  const [trendAlert, setTrendAlert] = useState(null)
   const [stats, setStats] = useState({ total: 0, today: 0 })
   const [recentActivity, setRecentActivity] = useState([])
+
+  useEffect(() => {
+    const feedbackArr = JSON.parse(localStorage.getItem('triageFeedback') || '[]')
+    setFeedbackCount(feedbackArr.length)
+  }, [recentActivity])
+
+  useEffect(() => {
+    // Configurable keywords for trend detection
+    const TREND_KEYWORDS = [
+      'outlook',
+      'can’t connect', 'cant connect', "can't connect", 'no internet', 'network down', 'offline', 'server down', 'email down'
+    ];
+    const now = Date.now();
+    const history = JSON.parse(localStorage.getItem('triageHistory') || '[]');
+    const trendIssues = history.filter(item => {
+      const t = new Date(item.timestamp).getTime();
+      const text = [item.environment, item.message, item.category].join(' ').toLowerCase();
+      return isRecent && TREND_KEYWORDS.some(kw => text.includes(kw));
+    });
+    if (trendIssues.length >= 5) {
+      setTrendAlert(`Potential outage: ${trendIssues.length} related reports in the last 10 minutes!`);
+    } else {
+      setTrendAlert(null);
+    }
+    function isRecent() {
+      return now - new Date(this.timestamp).getTime() <= 10 * 60 * 1000;
+    }
+  }, [recentActivity]);
 
   useEffect(() => {
     // Load stats from localStorage
@@ -24,6 +69,27 @@ function HomePage() {
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
+      {/* Debug: Trend detection info */}
+      <TrendDebug />
+      {/* Feedback count banner */}
+      {feedbackCount > 0 && (
+        <div className="max-w-6xl mx-auto px-4 mb-4">
+          <div className="bg-purple-100 border-l-4 border-purple-500 text-purple-900 p-4 rounded-lg shadow flex items-center gap-2">
+            <span className="text-xl">📝</span>
+            <span className="font-semibold">{feedbackCount} user feedback entr{feedbackCount === 1 ? 'y' : 'ies'} received</span>
+          </div>
+        </div>
+      )}
+      {/* Trend Detection Banner */}
+      {trendAlert && (
+        <div className="sticky top-0 z-30 max-w-6xl mx-auto px-4 mb-4">
+          <div className="bg-red-100 border-l-4 border-red-500 text-red-800 p-4 rounded-lg shadow flex items-center gap-3">
+            <span className="text-2xl">🚨</span>
+            <span className="font-bold">{trendAlert}</span>
+            <span className="ml-auto text-xs text-gray-500">Last updated: {new Date().toLocaleTimeString()}</span>
+          </div>
+        </div>
+      )}
       <div className="max-w-6xl mx-auto px-4">
         {/* Hero Section */}
         <div className="bg-white rounded-lg shadow-md p-8 mb-6">
@@ -110,6 +176,13 @@ function HomePage() {
                       <div className="flex items-center space-x-2 mt-1">
                         <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
                           {item.category}
+                        </span>
+                        <SeverityBadge level={item.severity} />
+                        <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                          {item.sentiment}
+                        </span>
+                        <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
+                          Priority: {item.priority_score}
                         </span>
                         <span className={`text-xs px-2 py-1 rounded ${
                           item.urgency === 'High' ? 'bg-red-100 text-red-800' :

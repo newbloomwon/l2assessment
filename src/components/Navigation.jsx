@@ -64,6 +64,30 @@ function Navigation() {
             >
               Dashboard
             </Link>
+            <Link
+              to="/faq"
+              className={`px-4 py-2 rounded ${
+                isActive('/faq') 
+                  ? 'bg-blue-700 font-semibold' 
+                  : 'hover:bg-blue-500'
+              }`}
+            >
+              FAQ
+            </Link>
+            <Link
+              to="/feedback-review"
+              className="px-3 py-2 rounded text-xs text-blue-200 hover:text-white border border-blue-700 ml-2"
+              style={{ alignSelf: 'center' }}
+            >
+              Feedback Review
+            </Link>
+            <Link
+              to="/analytics"
+              className="px-3 py-2 rounded text-xs text-blue-200 hover:text-white border border-blue-700 ml-2"
+              style={{ alignSelf: 'center' }}
+            >
+              Analytics
+            </Link>
           </div>
         </div>
       </div>
